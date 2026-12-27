@@ -1,5 +1,7 @@
 # Hisaab
 
+[Try Hisaab on your phone](https://hisaab-cashflow.vercel.app/)
+
 Hisaab helps small businesses turn customer payment promises into a seven-day cash forecast and check whether a delay could leave a bill uncovered. Open Initiative · Sarvam Year-End Hackathon.
 
 ## Run locally
@@ -22,6 +24,8 @@ With a connected key, Record sends up to 25 seconds of microphone audio to Saara
 
 This local prototype tracks unpaid invoices, whole rupees, one upcoming bill, and user-confirmed schedules. Forecasts count promises dated today through seven days ahead and subtract the bill when due. The delay option shifts promise dates for simulation only. Payment verification is manual. The prototype has no bank sync, WhatsApp integration or automated outreach. Keep this server local.
 
-## Checkpoint 3
+## Deploy on Vercel
 
-Ask permission to record and share a short clip with the judges. Hand the app to a first-time user without instructions. Watch what they try first, whether they need help, and how they interpret cash versus promises. Capture one specific observation and the change it motivates. Use a viewable recording link in [the checkpoint form](https://tally.so/r/X5qPvY).
+Import the repository with the project root set to the repository root. Vercel serves `public/` and runs `api/hisaab.mjs` as a serverless function. Set `SARVAM_API_KEY` as a sensitive Production environment variable and redeploy after changing it. The hosted app uses this server-side key for live mode. Without it, visitors can still try a sample or enter a schedule manually.
+
+Push to `main` to update production. Check the commit SHA in Vercel's deployment details to confirm which version is live.
