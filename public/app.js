@@ -60,9 +60,10 @@ function render(){
   $('invoice').innerHTML=open.map(i=>`<option value="${i.id}">${escapeText(i.name)} · #${i.id} · ${money(i.amount)}</option>`).join('')
   if(open.some(i=>i.id===Number(previous))) $('invoice').value=previous
   $('count').textContent=open.length+' open'
-  $('rows').innerHTML=open.map(i=>`<button class="row" data-id="${i.id}"><span>${escapeText(i.name)}<small>INV-${i.id}</small></span><span>${money(i.amount)}<small class="${i.due<today?'late':''}">Due ${dateText(i.due)}</small></span><span>${i.payments.length?i.payments.map(p=>money(p.amount)+' · '+dateText(p.date)).join('<br>'):'—'}<small>Promised</small></span><span>Manage →</span></button>`).join('')||'<p>All paid. Add a new invoice to continue.</p>'
+  $('rows').innerHTML=open.map(i=>`<button class="row" data-id="${i.id}"><span>${escapeText(i.name)}<small>${escapeText(i.reference||'INV-'+i.id)}</small></span><span>${money(i.amount)}<small class="${i.due<today?'late':''}">Due ${dateText(i.due)}</small></span><span>${i.payments.length?i.payments.map(p=>money(p.amount)+' · '+dateText(p.date)).join('<br>'):'—'}<small>Promised</small></span><span>Manage →</span></button>`).join('')||'<p>All paid. Add a new invoice to continue.</p>'
   $('connection').textContent=live?'● Sarvam connected':'Connect Sarvam'
   $('mode').textContent=live?'Sarvam AI':'Sample mode'
+  $('scan').hidden=!live
   if(hosted){
     $('connection').hidden=true
     $('mic').hidden=!live
@@ -94,24 +95,91 @@ function dialog(title,html,button,action){
     $('submit').disabled=true
     $('error').textContent=''
     try{
-      await action()
-      $('modal').close()
+      const next=await action()
+      if(typeof next==='function')next()
+      else $('modal').close()
     }catch(e){$('error').textContent=e.message}
     finally{$('submit').disabled=false}
   }
-  $('modal').showModal()
+  if(!$('modal').open)$('modal').showModal()
 }
 $('modal').oncancel=e=>{if($('submit').disabled)e.preventDefault()}
 $('close').onclick=()=>{if(!$('submit').disabled)$('modal').close()}
-$('add').onclick=()=>dialog('New invoice',field('Customer','name','','text','maxlength="60"')+rupees('Unpaid amount','amount')+field('Due date','due',day(7),'date'),'Add invoice',()=>{
+function invoiceForm(details={}){
+  const scanned=Boolean(details.image)
+  const textValue=(value,max)=>typeof value==='string'?value.trim().slice(0,max):''
+  const date=textValue(details.due,10)
+  const balance=details.balance??details.total
+  const amount=Number.isSafeInteger(balance)&&balance>=0&&balance<=99999999?balance:''
+  const summary=scanned?'<p>Check the invoice details before adding it. Enter any missing fields.'+(details.balance==null&&amount!==''?' The amount shown is the invoice total. Adjust it if any payment has already been received.':'')+'</p>':''
+  const reference=scanned?'<label>Invoice number <input id="reference" maxlength="60" value="'+escapeText(textValue(details.reference,60))+'"></label>':''
+  dialog(scanned?'Review scanned invoice':'New invoice',summary+(scanned?'<img id="invoice-preview" alt="Invoice photo">':'')+
+    field('Customer','name',textValue(details.customer,60),'text','maxlength="60"')+reference+
+    rupees('Unpaid amount in whole rupees','amount',amount)+
+    field('Due date','due',scanned?date:day(7),'date'),
+    scanned?'Add invoice & attach promise':'Add invoice',()=>{
   const name=$('name').value.trim()
   if(!name)throw Error('Enter a customer name.')
+  const reference=$('reference')?.value.trim()
+  if(reference&&db.invoices.some(i=>i.reference?.toLowerCase()===reference.toLowerCase()&&i.name.toLowerCase()===name.toLowerCase()))
+    throw Error('This invoice number already exists for this customer.')
   const id=db.next++
-  db.invoices.unshift({id,name,amount:+$('amount').value,due:$('due').value,payments:[]})
+  db.invoices.unshift({id,name,reference,amount:+$('amount').value,due:$('due').value,payments:[]})
   save('Invoice added')
   $('invoice').value=id
   $('note').value=''
-})
+  if(scanned){
+    $('modal').close()
+    showHome(true)
+    $('note').focus()
+    document.querySelector('.assistant').scrollIntoView({block:'center'})
+  }
+  })
+  if(scanned){
+    const preview=$('invoice-preview')
+    const url=URL.createObjectURL(details.image)
+    preview.onload=preview.onerror=()=>URL.revokeObjectURL(url)
+    preview.src=url
+  }
+}
+$('add').onclick=()=>invoiceForm()
+async function prepareInvoicePhoto(file){
+  if(file.size<=2500000&&['image/jpeg','image/png','image/webp'].includes(file.type))return file
+  try{
+    const bitmap=await createImageBitmap(file)
+    const canvas=document.createElement('canvas')
+    const scale=Math.min(1,1900/Math.max(bitmap.width,bitmap.height))
+    canvas.width=Math.round(bitmap.width*scale)
+    canvas.height=Math.round(bitmap.height*scale)
+    canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height)
+    bitmap.close()
+    const resized=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.85))
+    if(resized?.size&&resized.size<=2500000)return resized
+  }catch{}
+  throw Error('Choose a JPG, PNG or WebP photo under 2.5 MB.')
+}
+$('scan').onclick=()=>{
+  dialog('Scan invoice','<p>Take or choose a clear photo of one invoice. The image is sent to Sarvam Document AI.</p><label>Invoice photo<input id="invoice-photo" type="file" accept="image/*"></label><label><input id="use-sample" type="checkbox"> Use the sample invoice</label>', 'Read invoice',async()=>{
+    let image
+    if($('use-sample').checked){
+      const response=await fetch('/sample-invoice.png')
+      if(!response.ok)throw Error('The sample invoice is unavailable.')
+      image=await response.blob()
+    }else{
+      const file=$('invoice-photo').files[0]
+      if(!file)throw Error('Choose an invoice photo or use the sample.')
+      image=await prepareInvoicePhoto(file)
+    }
+    $('submit').textContent='Reading invoice…'
+    try{
+      const details=await api('invoice',image)
+      return ()=>invoiceForm({...details,image})
+    }catch(error){
+      $('submit').textContent='Read invoice'
+      throw error
+    }
+  })
+}
 $('settings').onclick=()=>dialog('Cash & bills',field('Opening cash (₹)','cash',db.cash,'number','min="0" max="999999999"')+rupees('Upcoming bill','bill',db.bill,0)+field('Bill date','due',db.due,'date','min="'+today+'"')+'<p>This forecast includes one upcoming bill and dated payment promises.</p>','Update forecast',()=>{
   db.cash=+$('cash').value
   db.bill=+$('bill').value
@@ -217,7 +285,7 @@ $('sample').onclick=()=>{
 }
 function lock(value){
   busy=value
-  for(const id of ['invoice','sample','manual','review','note','reset','add','connection','rows','ledger'])$(id).inert=value
+  for(const id of ['invoice','sample','manual','review','note','reset','add','scan','connection','rows','ledger'])$(id).inert=value
   $('review').disabled=value
 }
 $('review').onclick=async()=>{

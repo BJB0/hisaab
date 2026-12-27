@@ -1,4 +1,5 @@
 import {extract,listen} from '../lib/sarvam.mjs'
+import {scanInvoice,invoiceImageTypes,invoiceImageLimit} from '../lib/invoice.mjs'
 
 const key=process.env.SARVAM_API_KEY?.trim()
 const requests=new Map()
@@ -19,6 +20,23 @@ export default async function handler(req,res){
   requests.set(ip,count)
   if(count>15)return res.status(429).json({error:'Please try again in a minute.'})
   try{
+    if(action==='invoice'){
+      const type=req.headers['content-type']?.split(';')[0]
+      if(!Object.hasOwn(invoiceImageTypes,type))return res.status(400).json({error:'Choose a JPG, PNG or WebP photo.'})
+      let size=0
+      const chunks=[]
+      for await(const chunk of req){
+        size+=chunk.length
+        if(size>invoiceImageLimit)return res.status(413).json({error:'Invoice photo must be under 2.5 MB.'})
+        chunks.push(chunk)
+      }
+      if(!size)return res.status(400).json({error:'Choose an invoice photo.'})
+      try{
+        return res.json(await scanInvoice(Buffer.concat(chunks),type,key))
+      }catch(error){
+        return res.status(502).json({error:error.message.startsWith('Sarvam returned')?'Document AI '+error.message.slice(7):'Invoice scan failed. Try a clearer image or enter the details manually.'})
+      }
+    }
     if(action==='listen'){
       const type=req.headers['content-type']?.split(';')[0]
       if(!['audio/webm','audio/mp4'].includes(type))return res.status(400).json({error:'Use WebM or MP4 audio.'})

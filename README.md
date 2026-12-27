@@ -14,6 +14,8 @@ Choose Sharma Traders, select Try a sample, review the two instalments and save.
 
 Sample mode uses a predefined schedule for the sample text. Custom messages require manual entry in that mode.
 
+With Sarvam connected, choose **Scan invoice** and take or upload a photo. You can also scan the included fictional invoice. Sarvam Document AI reads the customer, invoice number, amounts and due date from the image. Review the fields, confirm the unpaid balance in whole rupees, and select **Add invoice & attach promise**. The payment assistant opens with the newly added invoice selected. Record or paste the customer's promise and review the schedule before saving.
+
 ## Live Sarvam mode
 
 Use Connect Sarvam to enter your Indus API key locally before recording your screen. The server makes a short test chat request and keeps the key in memory. Alternatively, start with SARVAM_API_KEY set in the environment. Use Disconnect to clear the current key. Never commit credentials.
