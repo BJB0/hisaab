@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hisaab · Cash flow</title>
+<link rel="stylesheet" href="/style.css">
+<header><div class="wrap bar">
+<strong class="logo"><i>H</i> Hisaab</strong>
+<nav><button id="overview" class="active">Overview</button><button id="ledger">Invoices</button></nav>
+<button id="connection">Connect Sarvam</button>
+</div></header>
+<main class="wrap">
+<div class="bar title"><div><small id="date"></small><h1 id="heading">Cash flow</h1></div><button id="add" class="primary">＋ New invoice</button></div>
+<div id="home">
+<section class="stats" id="stats"></section>
+<div class="columns">
+<section class="forecast">
+<div class="bar"><h2>7-day forecast</h2><button id="settings">Edit cash & bills</button></div>
+<div id="balance"></div>
+<div id="chart"></div>
+<div class="bar legend"><span>● Expected balance</span><label><input type="checkbox" id="delay"> Delay promises by 7 days</label></div>
+</section>
+<section class="assistant">
+<div class="bar"><h2><b class="spark">✦</b> Payment assistant</h2><small id="mode"></small></div>
+<p>Capture what a customer promised to pay.</p>
+<label>Invoice<select id="invoice"></select></label>
+<div class="note"><textarea id="note" maxlength="1400" aria-label="Customer message" placeholder="Paste a customer message or try a sample…"></textarea>
+<div class="bar"><button id="sample">Try a sample ↗</button><button id="mic">● Record</button></div></div>
+<button id="review" class="primary">Review promise →</button>
+<button id="manual">Enter manually</button>
+</section>
+</div>
+</div>
+<section class="table"><div class="bar"><h2>Outstanding invoices</h2><small id="count"></small></div><div id="rows"></div></section>
+<footer class="bar"><span>Demo workspace · Saved in this browser</span><button id="reset">Reset demo</button></footer>
+</main>
+<dialog id="modal"><form id="form"><div class="bar"><h2 id="dialogTitle"></h2><button type="button" aria-label="Close" id="close">×</button></div><div id="content"></div><p id="error" role="alert"></p><button class="primary" id="submit">Save</button></form></dialog>
+<div id="toast" role="status"></div>
+<script src="/app.js"></script>
+</html>

@@ -1,0 +1,278 @@
+const $=id=>document.getElementById(id)
+const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Kolkata'})
+const day=(offset,base=today)=>new Date(Date.parse(base)+offset*86400000).toISOString().slice(0,10)
+const dateText=d=>new Date(d).toLocaleDateString('en-IN',{day:'numeric',month:'short',timeZone:'UTC'})
+const money=n=>n.toLocaleString('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0})
+const escapeText=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const sum=items=>items.reduce((total,p)=>total+p.amount,0)
+const sampleData=()=>({
+  cash:18000,bill:34000,due:day(5),next:1046,
+  invoices:[
+    {id:1042,name:'Sharma Traders',amount:24000,due:day(-3),payments:[]},
+    {id:1043,name:'Meera Textiles',amount:12500,due:day(2),payments:[{amount:12500,date:day(2)}]},
+    {id:1044,name:'Lotus Print House',amount:18000,due:day(4),payments:[]},
+    {id:1045,name:'Patel Stores',amount:9000,due:day(-1),payments:[]}
+  ]
+})
+let db=JSON.parse(localStorage.getItem('hisaab1')||'null')||sampleData()
+const hosted=location.protocol==='https:'
+let live=false, timer, busy=false
+const selected=()=>db.invoices.find(i=>i.id===Number($('invoice').value))
+function toast(message){
+  $('toast').textContent=message
+  clearTimeout(timer)
+  timer=setTimeout(()=>$('toast').textContent='',4800)
+}
+function save(message){
+  localStorage.setItem('hisaab1',JSON.stringify(db))
+  render()
+  toast(message)
+}
+function forecast(){
+  const delay=$('delay').checked?7:0
+  const payments=db.invoices.flatMap(i=>i.payments).map(p=>({...p,date:day(delay,p.date)}))
+  const points=Array.from({length:8},(_,index)=>{
+    const date=day(index)
+    const incoming=sum(payments.filter(p=>p.date>=today&&p.date<=date))
+    return db.cash+incoming-(db.due<=date?db.bill:0)
+  })
+  const low=Math.min(...points)
+  $('balance').innerHTML='<strong>'+money(points[7])+'</strong> By '+dateText(day(7))+' · '+money(db.bill)+' bill on '+dateText(db.due)+(low<0?' · Shortfall of '+money(-low)+' on '+dateText(day(points.indexOf(low))):'')
+  const max=Math.max(100,...points),min=Math.min(0,...points)
+  const y=value=>156-(value-min)/(max-min)*134
+  const x=i=>57+i*70
+  const line=points.map((p,i)=>x(i)+','+y(p)).join(' ')
+  const ticks=[max,0,...(min<0?[min]:[max/2])]
+  const grid=ticks.filter(v=>v===0||Math.abs(y(v)-y(0))>15).map(v=>`<path d="M55 ${y(v)} H550" stroke="#427064" stroke-dasharray="4 4"/><text x="48" y="${y(v)+4}" text-anchor="end">${Math.round(v/100)/10}k</text>`).join('')
+  $('chart').innerHTML=`<svg viewBox="0 0 575 198" role="img" aria-label="Expected daily balances in rupees: ${points.join(', ')}">
+  <defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="#baff80" stop-opacity=".25"/><stop offset="1" stop-color="#baff80" stop-opacity=".01"/></linearGradient></defs>
+  <g font-family="Segoe UI,sans-serif" font-size="13" fill="#bfdacd">${grid}
+  <polygon points="57,156 ${line} 547,156" fill="url(#shade)"/>
+  <polyline points="${line}" stroke="#cafa90" stroke-width="3" fill="none" stroke-linejoin="round"/>
+  ${points.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p)}" r="5" fill="${p<0?'#ff9d73':'#cafa90'}" stroke="#103e34" stroke-width="2"><title>${dateText(day(i))} · ${money(p)}</title></circle><text x="${x(i)}" y="185" text-anchor="middle">${i?dateText(day(i)):'Today'}</text>`).join('')}
+  </g></svg>`
+}
+function render(){
+  const previous=$('invoice').value
+  const open=db.invoices.filter(i=>i.amount>0)
+  $('date').textContent=new Date(today).toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})
+  $('stats').innerHTML=[['Cash on hand',db.cash],['Outstanding',sum(open)],['Overdue',sum(open.filter(i=>i.due<today))]].map(([label,value])=>'<div><small>'+label+'</small><strong>'+money(value)+'</strong></div>').join('')
+  $('invoice').innerHTML=open.map(i=>`<option value="${i.id}">${escapeText(i.name)} · #${i.id} · ${money(i.amount)}</option>`).join('')
+  if(open.some(i=>i.id===Number(previous))) $('invoice').value=previous
+  $('count').textContent=open.length+' open'
+  $('rows').innerHTML=open.map(i=>`<button class="row" data-id="${i.id}"><span>${escapeText(i.name)}<small>INV-${i.id}</small></span><span>${money(i.amount)}<small class="${i.due<today?'late':''}">Due ${dateText(i.due)}</small></span><span>${i.payments.length?i.payments.map(p=>money(p.amount)+' · '+dateText(p.date)).join('<br>'):'—'}<small>Promised</small></span><span>Manage →</span></button>`).join('')||'<p>All paid. Add a new invoice to continue.</p>'
+  $('connection').textContent=live?'● Sarvam connected':'Connect Sarvam'
+  $('mode').textContent=live?'Sarvam AI':'Sample mode'
+  if(hosted){
+    $('connection').hidden=true
+    $('mic').hidden=!live
+    $('note').placeholder=live?'Record or paste a fictional customer message…':'Try the sample message below or enter a promise manually.'
+    $('sample').textContent='Try a sample message ↗'
+  }
+  forecast()
+}
+function showHome(home){
+  $('home').hidden=!home
+  $('heading').textContent=home?'Cash flow':'Invoices'
+  $('overview').classList.toggle('active',home)
+  $('ledger').classList.toggle('active',!home)
+}
+$('overview').onclick=()=>showHome(true)
+$('ledger').onclick=()=>showHome(false)
+$('delay').onchange=forecast
+function field(label,id,value='',type='text',extra=''){
+  return `<label>${label}<input required type="${type}" id="${id}" value="${escapeText(value)}" ${extra}></label>`
+}
+const rupees=(label,id,value='',min=1,max=99999999)=>field(label+' (₹)',id,value,'number','min="'+min+'" max="'+max+'" step="1"')
+function dialog(title,html,button,action){
+  $('dialogTitle').textContent=title
+  $('content').innerHTML=html
+  $('error').textContent=''
+  $('submit').textContent=button
+  $('form').onsubmit=async event=>{
+    event.preventDefault()
+    $('submit').disabled=true
+    $('error').textContent=''
+    try{
+      await action()
+      $('modal').close()
+    }catch(e){$('error').textContent=e.message}
+    finally{$('submit').disabled=false}
+  }
+  $('modal').showModal()
+}
+$('modal').oncancel=e=>{if($('submit').disabled)e.preventDefault()}
+$('close').onclick=()=>{if(!$('submit').disabled)$('modal').close()}
+$('add').onclick=()=>dialog('New invoice',field('Customer','name','','text','maxlength="60"')+rupees('Unpaid amount','amount')+field('Due date','due',day(7),'date'),'Add invoice',()=>{
+  const name=$('name').value.trim()
+  if(!name)throw Error('Enter a customer name.')
+  const id=db.next++
+  db.invoices.unshift({id,name,amount:+$('amount').value,due:$('due').value,payments:[]})
+  save('Invoice added')
+  $('invoice').value=id
+  $('note').value=''
+})
+$('settings').onclick=()=>dialog('Cash & bills',field('Opening cash (₹)','cash',db.cash,'number','min="0" max="999999999"')+rupees('Upcoming bill','bill',db.bill,0)+field('Bill date','due',db.due,'date','min="'+today+'"')+'<p>This forecast includes one upcoming bill and dated payment promises.</p>','Update forecast',()=>{
+  db.cash=+$('cash').value
+  db.bill=+$('bill').value
+  db.due=$('due').value
+  save('Forecast updated')
+})
+$('reset').onclick=()=>dialog('Reset demo?','<p>Replace this browser’s invoices and cash settings with the original samples.</p>','Reset demo',()=>{
+  db=sampleData()
+  $('note').value=''
+  $('invoice').value=''
+  $('delay').checked=false
+  save('Demo restored')
+})
+$('rows').onclick=e=>{
+  const i=db.invoices.find(row=>row.id===Number(e.target.closest('button')?.dataset.id))
+  if(!i)return
+  dialog(i.name,'<p>Invoice #'+i.id+' · '+money(i.amount)+' outstanding</p>'+i.payments.map(p=>'<p>Promised '+money(p.amount)+' on '+dateText(p.date)+'</p>').join('')+'<button type="button" id="edit">Edit promise →</button>'+rupees('Verified payment received','paid','',1,i.amount)+'<p>Record only money you have verified. This increases cash and reduces the earliest promises first.</p>','Record receipt',()=>{
+    let paid=+$('paid').value
+    db.cash+=paid
+    i.amount-=paid
+    for(const p of i.payments){
+      const used=Math.min(paid,p.amount)
+      p.amount-=used
+      paid-=used
+    }
+    i.payments=i.payments.filter(p=>p.amount)
+    save('Receipt recorded · Cash updated')
+  })
+  $('edit').onclick=()=>{
+    $('modal').close()
+    schedule(i,i.payments,'')
+  }
+}
+function schedule(invoice,parts,note){
+  if(!invoice)return toast('Add an invoice first.')
+  dialog('Review payment promise','<p>'+escapeText(invoice.name)+' · #'+invoice.id+' · '+money(invoice.amount)+' outstanding</p>'+(note?'<blockquote>'+escapeText(note)+'</blockquote>':'')+'<div id="parts"></div><button type="button" id="plus">＋ Add instalment</button><p>Check amounts and dates. Saving replaces this invoice’s previous promises. Cash changes only when you record a receipt.</p>','Save promise',()=>{
+    const payments=Array.from($('parts').children,row=>({amount:+row.children[0].firstElementChild.value,date:row.children[1].firstElementChild.value}))
+    if(sum(payments)>invoice.amount)throw Error('Promises exceed the outstanding amount.')
+    if(!payments.length&&!invoice.payments.length)throw Error('Add an instalment.')
+    invoice.payments=payments.sort((a,b)=>a.date.localeCompare(b.date))
+    $('delay').checked=false
+    $('note').value=''
+    save(payments.length?'Promise saved · Forecast updated':'Promise removed')
+    if(!$('home').hidden && window.innerWidth<=850){
+      requestAnimationFrame(()=>document.querySelector('.forecast').scrollIntoView({block:'center'}))
+    }
+  })
+  function addPart(part={}){
+    const row=document.createElement('div')
+    row.className='part'
+    row.innerHTML=rupees('Amount','',part.amount??'')+field('Expected date','',part.date??'','date')+'<button type="button" aria-label="Remove instalment">×</button>'
+    row.lastChild.onclick=()=>{
+      row.remove()
+      if(!$('parts').children.length)$('submit').textContent='Clear promise'
+    }
+    $('parts').append(row)
+    $('submit').textContent='Save promise'
+  }
+  $('plus').onclick=()=>addPart()
+  if(parts.length)parts.forEach(p=>addPart(p||{}))
+  else addPart()
+}
+async function api(path,data){
+  const url=hosted?'/api/hisaab?action='+path:'/'+path
+  const response=await fetch(url,data?{method:'POST',body:data instanceof Blob?data:JSON.stringify(data)}:{})
+  const result=await response.json()
+  if(!response.ok)throw Error(result.error)
+  return result
+}
+$('connection').onclick=()=>dialog('Connect Sarvam','<p>Use your Indus API key for live Saaras transcription and Sarvam 105B extraction. The local server keeps it in memory until disconnected or stopped. Connecting runs one short test request. Audio and messages you analyze go to Sarvam.</p>'+field('API key','secret','','password','autocomplete="off"')+(live?'<button type="button" id="disconnect">Disconnect</button>':''),'Connect & test',async()=>{
+  if(!$('secret').value.trim())throw Error('Enter a key.')
+  live=(await api('connect',{key:$('secret').value})).connected
+  render()
+  toast('Sarvam connected')
+})
+$('modal').addEventListener('close',()=>{if($('secret'))$('secret').value=''})
+$('content').onclick=async e=>{
+  if(e.target.id==='disconnect'){
+    try{
+      await api('connect',{key:''})
+      live=false
+      render()
+      $('modal').close()
+    }catch(err){$('error').textContent=err.message}
+  }
+}
+$('manual').onclick=()=>schedule(selected(),[],$('note').value)
+$('invoice').onchange=()=>$('note').value=''
+function sample(i){
+  const first=Math.ceil(i.amount/2)
+  return {note:'Kal '+money(first)+' bhej dunga'+(i.amount>1?', baaki 4 din mein.':'.'),payments:[{amount:first,date:day(1)},...(i.amount>1?[{amount:i.amount-first,date:day(4)}]:[])]}
+}
+function extractionRequest(note,amount){
+  const guidance='Extract future promises only. Ignore completed payments. If the customer promises baaki, बाकी, or the rest, include it as a separate instalment for the unpaid remainder of INR '+amount+' after preceding promises. Calculate each relative date from today. Customer message follows: '
+  return {note:guidance+note,today,amount}
+}
+function futureParts(payments){
+  return payments.filter(p=>p && (p.amount==null || Number(p.amount)>0) && (!p.date || p.date>=today))
+}
+$('sample').onclick=()=>{
+  if(!selected())return toast('Add an invoice first.')
+  $('note').value=sample(selected()).note
+}
+function lock(value){
+  busy=value
+  for(const id of ['invoice','sample','manual','review','note','reset','add','connection','rows','ledger'])$(id).inert=value
+  $('review').disabled=value
+}
+$('review').onclick=async()=>{
+  const i=selected()
+  if(!i)return toast('Add an invoice first.')
+  const note=$('note').value.trim()
+  if(!note)return toast('Try a sample or enter a customer message.')
+  lock(true)
+  $('review').textContent='Reading message…'
+  try{
+    let parts=[]
+    if(live)parts=futureParts((await api('extract',extractionRequest(note,i.amount))).payments)
+    else if(note===sample(i).note)parts=sample(i).payments
+    if(!parts.length)toast(live?'No firm promise detected. Enter confirmed details manually.':'Sample mode · Enter amounts manually or connect Sarvam.')
+    schedule(i,parts,note)
+    if(parts.length && sum(parts.map(p=>({amount:Number(p.amount)||0})))<i.amount){
+      $('error').textContent='This schedule covers only part of the invoice. Check whether the customer promised the rest.'
+    }
+    if(!parts.length)$('error').textContent=live?'No firm promise detected. Confirm details first.':'Sample mode · Enter the amounts and dates below.'
+  }catch(err){toast(err.message)}
+  finally{lock(false);$('review').textContent='Review promise →'}
+}
+let recorder
+$('mic').onclick=async()=>{
+  if(recorder?.state==='recording')return recorder.stop()
+  if(busy)return
+  if(!live)return $('connection').click()
+  let stream
+  lock(true)
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:true})
+    const type=['audio/webm','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t))
+    if(!type)throw Error('Unsupported browser')
+    recorder=new MediaRecorder(stream,{mimeType:type})
+    const chunks=[]
+    recorder.ondataavailable=e=>chunks.push(e.data)
+    recorder.onstop=async()=>{
+      clearTimeout(limit)
+      stream.getTracks().forEach(track=>track.stop())
+      $('mic').textContent='Transcribing…'
+      try{
+        const result=await api('listen',new Blob(chunks,{type}))
+        $('note').value=result.note||''
+        if(!result.note)toast('No speech detected. Please try again.')
+      }catch(e){toast(e.message)}
+      finally{lock(false);$('mic').textContent='● Record'}
+    }
+    recorder.start()
+    const limit=setTimeout(()=>{if(recorder.state==='recording')recorder.stop()},25000)
+    $('mic').textContent='■ Stop · 25s max'
+  }catch(e){
+    stream?.getTracks().forEach(track=>track.stop())
+    lock(false)
+    toast('Allow microphone access in Chrome or Edge, or paste a message.')
+  }
+}
+render()
+api('status').then(result=>{live=result.connected;render()}).catch(()=>toast(hosted?'Sample mode available.':'Start Hisaab with the local launcher.'))
