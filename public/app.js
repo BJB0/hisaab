@@ -17,7 +17,7 @@ const sampleData=()=>({
 let db=JSON.parse(localStorage.getItem('hisaab1')||'null')||sampleData()
 const hosted=location.protocol==='https:'
 let live=false, timer, busy=false
-let briefEnabled=false, briefSummary, briefVersion=0, briefUrl
+let briefSummary, briefVersion=0, briefUrl
 const selected=()=>db.invoices.find(i=>i.id===Number($('invoice').value))
 function toast(message){
   $('toast').textContent=message
@@ -29,25 +29,47 @@ function save(message){
   render()
   toast(message)
 }
-function forecast(){
-  const delay=$('delay').checked?7:0
-  const payments=db.invoices.flatMap(i=>i.payments).map(p=>({...p,date:day(delay,p.date)}))
-  const points=Array.from({length:8},(_,index)=>{
+function projectedBalances(delayCustomer=''){
+  const payments=db.invoices.flatMap(invoice=>invoice.payments.filter(p=>p.date>=today).map(payment=>({
+    ...payment,date:delayCustomer==='all'||delayCustomer==='customer:'+customerKey(invoice)?day(7,payment.date):payment.date
+  })))
+  return Array.from({length:8},(_,index)=>{
     const date=day(index)
-    const incoming=sum(payments.filter(p=>p.date>=today&&p.date<=date))
+    const incoming=sum(payments.filter(p=>p.date<=date))
     return db.cash+incoming-(db.due<=date?db.bill:0)
   })
-  const low=Math.min(...points)
+}
+const customerKey=invoice=>invoice.name.trim().toLowerCase()
+function renderDelayOptions(){
+  const select=$('delay-customer')
+  const previous=select.value
+  const customers=new Map(db.invoices.filter(i=>i.payments.some(p=>p.date>=today)).map(i=>[customerKey(i),i.name]))
+  select.replaceChildren(new Option('No delay',''),new Option('All customers','all'))
+  for(const [key,name] of customers)select.add(new Option(name,'customer:'+key))
+  select.value=Array.from(select.options).some(option=>option.value===previous)?previous:''
+  select.disabled=!customers.size
+}
+function forecast(){
+  const selection=$('delay-customer').value
+  const baseline=projectedBalances()
+  const points=selection?projectedBalances(selection):baseline
+  const chartMinimum=Math.min(...points)
+  const firstGap=points.findIndex(value=>value<0)
+  const shortfall=firstGap<0?0:-points[firstGap]
+  const shortfallDate=firstGap<0?null:day(firstGap)
+  $('forecast-comparison').hidden=!selection
+  if(selection)$('forecast-comparison').textContent='Without delay '+money(baseline[7])+' · With delay '+money(points[7])+' by '+dateText(day(7))
   updateCashBrief({
     cash:db.cash,
     projected:points[7],
     through:day(7),
-    delayed:delay>0,
-    shortfall:Math.max(0,-low),
-    shortfallDate:low<0?day(points.indexOf(low)):null
+    delayed:Boolean(selection),
+    customerDelay:Boolean(selection&&selection!=='all'),
+    shortfall,
+    shortfallDate
   })
-  $('balance').innerHTML='<strong>'+money(points[7])+'</strong> By '+dateText(day(7))+' · '+money(db.bill)+' bill on '+dateText(db.due)+(low<0?' · Shortfall of '+money(-low)+' on '+dateText(day(points.indexOf(low))):'')
-  const max=Math.max(100,...points),min=Math.min(0,...points)
+  $('balance').innerHTML='<strong>'+money(points[7])+'</strong> By '+dateText(day(7))+' · '+money(db.bill)+' bill on '+dateText(db.due)+(shortfall?' · First shortfall '+money(shortfall)+' on '+dateText(shortfallDate):'')
+  const max=Math.max(100,...points),min=Math.min(0,chartMinimum)
   const y=value=>156-(value-min)/(max-min)*134
   const x=i=>57+i*70
   const line=points.map((p,i)=>x(i)+','+y(p)).join(' ')
@@ -79,6 +101,7 @@ function render(){
     $('note').placeholder=live?'Record or paste a fictional customer message…':'Try the sample message below or enter a promise manually.'
     $('sample').textContent='Try a sample message ↗'
   }
+  renderDelayOptions()
   forecast()
 }
 function showHome(home){
@@ -90,7 +113,7 @@ function showHome(home){
 }
 $('overview').onclick=()=>showHome(true)
 $('ledger').onclick=()=>showHome(false)
-$('delay').onchange=forecast
+$('delay-customer').onchange=forecast
 const briefLanguage=$('brief-language')
 const savedBriefLanguage=localStorage.getItem('hisaab-brief-language')
 if(Array.from(briefLanguage.options).some(option=>option.value===savedBriefLanguage)){
@@ -101,7 +124,7 @@ briefLanguage.onchange=()=>{
   forecast()
 }
 function updateCashBrief(summary){
-  $('cash-brief').hidden=!live||!briefEnabled
+  $('cash-brief').hidden=!live||!db.invoices.some(i=>i.payments.length)
   const serialized=JSON.stringify({...summary,language:briefLanguage.value})
   if(serialized===briefSummary&&!$('cash-brief').hidden)return
   briefSummary=serialized
@@ -255,10 +278,9 @@ $('settings').onclick=()=>dialog('Cash & bills',field('Opening cash (₹)','cash
 })
 $('reset').onclick=()=>dialog('Reset demo?','<p>Replace this browser’s invoices and cash settings with the original samples.</p>','Reset demo',()=>{
   db=sampleData()
-  briefEnabled=false
   $('note').value=''
   $('invoice').value=''
-  $('delay').checked=false
+  $('delay-customer').value=''
   save('Demo restored')
 })
 $('rows').onclick=e=>{
@@ -274,24 +296,27 @@ $('rows').onclick=e=>{
       paid-=used
     }
     i.payments=i.payments.filter(p=>p.amount)
+    if(!i.payments.length)delete i.promiseNote
     save('Receipt recorded · Cash updated')
   })
   $('edit').onclick=()=>{
     $('modal').close()
-    schedule(i,i.payments,'')
+    schedule(i,i.payments,i.promiseNote||'')
   }
 }
 function schedule(invoice,parts,note){
   if(!invoice)return toast('Add an invoice first.')
-  dialog('Review payment promise','<p>'+escapeText(invoice.name)+' · #'+invoice.id+' · '+money(invoice.amount)+' outstanding</p>'+(note?'<blockquote>'+escapeText(note)+'</blockquote>':'')+'<div id="parts"></div><button type="button" id="plus">＋ Add instalment</button><p>Check amounts and dates. Saving replaces this invoice’s previous promises. Cash changes only when you record a receipt.</p>','Save promise',()=>{
-    const payments=Array.from($('parts').children,row=>({amount:+row.children[0].firstElementChild.value,date:row.children[1].firstElementChild.value}))
+  const readParts=()=>Array.from($('parts').children,row=>({amount:+row.children[0].firstElementChild.value,date:row.children[1].firstElementChild.value}))
+  dialog('Review payment promise','<p>'+escapeText(invoice.name)+' · #'+invoice.id+' · '+money(invoice.amount)+' outstanding</p>'+(note?'<blockquote>'+escapeText(note)+'</blockquote>':'')+'<div id="parts"></div><button type="button" id="plus">＋ Add instalment</button><p id="unallocated" role="status" hidden></p><p>Check amounts and dates. Saving replaces this invoice’s previous promises. Cash changes only when you record a receipt.</p>','Save promise',()=>{
+    const payments=readParts()
     if(sum(payments)>invoice.amount)throw Error('Promises exceed the outstanding amount.')
     if(!payments.length&&!invoice.payments.length)throw Error('Add an instalment.')
     invoice.payments=payments.sort((a,b)=>a.date.localeCompare(b.date))
-    $('delay').checked=false
+    if(payments.length&&note)invoice.promiseNote=note
+    else delete invoice.promiseNote
+    $('delay-customer').value=''
     $('note').value=''
     if(payments.length){
-      briefEnabled=true
       if(live)showHome(true)
     }
     save(payments.length?'Promise saved · Forecast updated':'Promise removed')
@@ -299,6 +324,12 @@ function schedule(invoice,parts,note){
       requestAnimationFrame(()=>document.querySelector('.forecast').scrollIntoView({block:'center'}))
     }
   })
+  const mentionsRemainder=/\b(?:baaki|baki|the rest|the remainder|remaining balance)\b|बाकी|शेष|மீதி|മിച്ചം|మిగతా|ಉಳಿದ|বাকি|बाकीचे|બાકી|ਬਾਕੀ|ବାକି/iu.test(note)
+  function updateWarning(){
+    const remaining=invoice.amount-sum(readParts())
+    $('unallocated').hidden=!mentionsRemainder||remaining<=0
+    $('unallocated').textContent=remaining>0?money(remaining)+' is still unallocated. Check whether the customer promised another instalment.':''
+  }
   function addPart(part={}){
     const row=document.createElement('div')
     row.className='part'
@@ -306,11 +337,14 @@ function schedule(invoice,parts,note){
     row.lastChild.onclick=()=>{
       row.remove()
       if(!$('parts').children.length)$('submit').textContent='Clear promise'
+      updateWarning()
     }
     $('parts').append(row)
     $('submit').textContent='Save promise'
+    updateWarning()
   }
   $('plus').onclick=()=>addPart()
+  $('parts').oninput=updateWarning
   if(parts.length)parts.forEach(p=>addPart(p||{}))
   else addPart()
 }
@@ -369,13 +403,10 @@ $('review').onclick=async()=>{
   $('review').textContent='Reading message…'
   try{
     let parts=[]
-    if(live)parts=futureParts((await api('extract',extractionRequest(note,i.amount))).payments)
-    else if(note===sample(i).note)parts=sample(i).payments
+    if(note===sample(i).note)parts=sample(i).payments
+    else if(live)parts=futureParts((await api('extract',extractionRequest(note,i.amount))).payments)
     if(!parts.length)toast(live?'No firm promise detected. Enter confirmed details manually.':'Sample mode · Enter amounts manually or connect Sarvam.')
     schedule(i,parts,note)
-    if(parts.length && sum(parts.map(p=>({amount:Number(p.amount)||0})))<i.amount){
-      $('error').textContent='This schedule covers only part of the invoice. Check whether the customer promised the rest.'
-    }
     if(!parts.length)$('error').textContent=live?'No firm promise detected. Confirm details first.':'Sample mode · Enter the amounts and dates below.'
   }catch(err){toast(err.message)}
   finally{lock(false);$('review').textContent='Review promise →'}

@@ -10,13 +10,13 @@ Use Node.js 22 or later. On Windows, double-click Start Hisaab.cmd. Alternativel
 
 ## Try it
 
-Choose Sharma Traders, select Try a sample, review the two instalments and save. The projected balance moves from −₹3,500 to ₹20,500. Delay all promises by a week to see a ₹16,000 shortfall. Cash stays at ₹18,000 until a verified receipt is entered through Manage. Partial receipts reduce the earliest instalments first.
+Choose Sharma Traders, select **Try a sample message**, review the two instalments and save. The projected balance moves from −₹3,500 to ₹20,500. Under **Whose payments arrive 7 days late?**, select Sharma Traders to see a ₹3,500 shortfall or All customers to see a ₹16,000 shortfall. The comparison shows both projected balances and the main forecast identifies the first date cash runs short. Cash stays at ₹18,000 until a verified receipt is entered through Manage. Partial receipts reduce the earliest instalments first.
 
-Sample mode uses a predefined schedule for the sample text. Custom messages require manual entry in that mode.
+The sample message uses a predefined schedule so the demo gives the same result each time. In live mode, you can paste or record a different message to try Sarvam 105B extraction. If a message mentions paying the rest and the draft leaves a balance unallocated, Hisaab flags it for review. The source message is saved with the promise in this browser and is visible when editing it.
 
 With Sarvam connected, choose **Scan invoice** and take or upload a photo. You can also scan the included fictional invoice. Sarvam Document AI reads the customer, invoice number, amounts and due date from the image. Review the fields, confirm the unpaid balance in whole rupees, and select **Add invoice & attach promise**. The payment assistant opens with the newly added invoice selected. Record or paste the customer's promise and review the schedule before saving.
 
-After saving a promise in live mode, choose an **Audio language** in the forecast and select **Listen to summary**. Bulbul v4 Flash reads the current cash, projected balance and any shortfall in the selected language. Hisaab remembers the choice in your browser. The summary uses the same amounts as the forecast, including when you simulate a delay.
+When a saved promise exists in live mode, choose an **Audio language** in the forecast and select **Listen to summary**. Bulbul v4 Flash reads the current cash, projected balance and any shortfall in the selected language. The controls stay available after a refresh and Hisaab remembers your language in this browser. The summary uses the same amounts as the forecast, including when you simulate a delay.
 
 ## Live Sarvam mode
 

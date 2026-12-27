@@ -39,6 +39,10 @@ section,dialog{background:white;border-radius:20px;border:1px solid #dfe6df;padd
 svg{display:block;width:100%;overflow:visible}
 .legend{color:#e2efe7;font-size:13px;flex-wrap:wrap}
 .legend span{color:#cdf594}
+.delay-controls{margin-top:12px}
+.delay-controls select{background:#17483d;color:#fff;border-color:#518077}
+#forecast-comparison{color:#e2efe7;margin-top:8px}
+#unallocated{color:#914323}
 #cash-brief{border-top:1px solid #427064;margin-top:16px;padding-top:12px}
 .brief-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
 #brief-language{width:auto;margin:0}

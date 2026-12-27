@@ -18,7 +18,12 @@
 <div class="bar"><h2>7-day forecast</h2><button id="settings">Edit cash & bills</button></div>
 <div id="balance"></div>
 <div id="chart"></div>
-<div class="bar legend"><span>● Expected balance</span><label><input type="checkbox" id="delay"> Delay promises by 7 days</label></div>
+<div class="legend"><span>● Expected balance</span></div>
+<div class="delay-controls">
+<label for="delay-customer">Whose payments arrive 7 days late?</label>
+<select id="delay-customer"><option value="">No delay</option></select>
+</div>
+<p id="forecast-comparison" aria-live="polite" hidden></p>
 <div id="cash-brief" hidden>
 <div class="brief-controls">
 <label for="brief-language">Audio language</label>
