@@ -42,6 +42,7 @@ function forecast(){
     cash:db.cash,
     projected:points[7],
     through:day(7),
+    delayed:delay>0,
     shortfall:Math.max(0,-low),
     shortfallDate:low<0?day(points.indexOf(low)):null
   })
