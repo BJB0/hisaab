@@ -20,9 +20,25 @@
 <div id="chart"></div>
 <div class="bar legend"><span>● Expected balance</span><label><input type="checkbox" id="delay"> Delay promises by 7 days</label></div>
 <div id="cash-brief" hidden>
-<button id="hear-brief" type="button" lang="hi">🔊 सारांश सुनें</button>
-<audio id="brief-player" controls aria-label="Hindi cash flow summary" hidden></audio>
-<p id="brief-text" lang="hi" hidden></p>
+<div class="brief-controls">
+<label for="brief-language">Audio language</label>
+<select id="brief-language">
+<option value="hi-IN" lang="hi">हिन्दी · Hindi</option>
+<option value="en-IN" lang="en-IN">English (India)</option>
+<option value="bn-IN" lang="bn">বাংলা · Bengali</option>
+<option value="ta-IN" lang="ta">தமிழ் · Tamil</option>
+<option value="te-IN" lang="te">తెలుగు · Telugu</option>
+<option value="kn-IN" lang="kn">ಕನ್ನಡ · Kannada</option>
+<option value="ml-IN" lang="ml">മലയാളം · Malayalam</option>
+<option value="mr-IN" lang="mr">मराठी · Marathi</option>
+<option value="gu-IN" lang="gu">ગુજરાતી · Gujarati</option>
+<option value="pa-IN" lang="pa">ਪੰਜਾਬੀ · Punjabi</option>
+<option value="od-IN" lang="or">ଓଡ଼ିଆ · Odia</option>
+</select>
+<button id="hear-brief" type="button">🔊 Listen to summary</button>
+</div>
+<audio id="brief-player" controls aria-label="Cash flow summary" hidden></audio>
+<p id="brief-text" hidden></p>
 <p id="brief-status" role="status"></p>
 </div>
 </section>

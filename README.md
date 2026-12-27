@@ -16,7 +16,7 @@ Sample mode uses a predefined schedule for the sample text. Custom messages requ
 
 With Sarvam connected, choose **Scan invoice** and take or upload a photo. You can also scan the included fictional invoice. Sarvam Document AI reads the customer, invoice number, amounts and due date from the image. Review the fields, confirm the unpaid balance in whole rupees, and select **Add invoice & attach promise**. The payment assistant opens with the newly added invoice selected. Record or paste the customer's promise and review the schedule before saving.
 
-After saving a promise in live mode, select **सारांश सुनें** in the forecast. Bulbul v4 Flash reads the current cash, projected balance, and any shortfall in Hindi. The audio uses the same numbers as the forecast and updates when you simulate a delay.
+After saving a promise in live mode, choose an **Audio language** in the forecast and select **Listen to summary**. Bulbul v4 Flash reads the current cash, projected balance and any shortfall in the selected language. Hisaab remembers the choice in your browser. The summary uses the same amounts as the forecast, including when you simulate a delay.
 
 ## Live Sarvam mode
 

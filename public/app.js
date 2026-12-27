@@ -91,9 +91,18 @@ function showHome(home){
 $('overview').onclick=()=>showHome(true)
 $('ledger').onclick=()=>showHome(false)
 $('delay').onchange=forecast
+const briefLanguage=$('brief-language')
+const savedBriefLanguage=localStorage.getItem('hisaab-brief-language')
+if(Array.from(briefLanguage.options).some(option=>option.value===savedBriefLanguage)){
+  briefLanguage.value=savedBriefLanguage
+}
+briefLanguage.onchange=()=>{
+  localStorage.setItem('hisaab-brief-language',briefLanguage.value)
+  forecast()
+}
 function updateCashBrief(summary){
   $('cash-brief').hidden=!live||!briefEnabled
-  const serialized=JSON.stringify(summary)
+  const serialized=JSON.stringify({...summary,language:briefLanguage.value})
   if(serialized===briefSummary&&!$('cash-brief').hidden)return
   briefSummary=serialized
   briefVersion+=1
@@ -113,16 +122,18 @@ function updateCashBrief(summary){
 }
 $('hear-brief').onclick=async()=>{
   const version=briefVersion
+  const summary=JSON.parse(briefSummary)
   $('hear-brief').disabled=true
-  $('brief-status').textContent='Preparing Hindi audio…'
+  $('brief-status').textContent='Preparing audio…'
   try{
-    const {audio,text}=await api('brief',JSON.parse(briefSummary))
+    const {audio,text}=await api('brief',summary)
     if(version!==briefVersion)return
     const bytes=Uint8Array.from(atob(audio),char=>char.charCodeAt(0))
     briefUrl=URL.createObjectURL(new Blob([bytes],{type:'audio/mpeg'}))
     const player=$('brief-player')
     player.src=briefUrl
     player.hidden=false
+    $('brief-text').lang=summary.language==='od-IN'?'or-IN':summary.language
     $('brief-text').textContent=text
     $('brief-text').hidden=false
     $('hear-brief').hidden=true
