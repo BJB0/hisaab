@@ -40,7 +40,9 @@ svg{display:block;width:100%;overflow:visible}
 .legend{color:#e2efe7;font-size:13px;flex-wrap:wrap}
 .legend span{color:#cdf594}
 .delay-controls{margin-top:12px}
-.delay-controls select{background:#17483d;color:#fff;border-color:#518077}
+.forecast select{background:#17483d;color:#fff;border-color:#518077;color-scheme:dark}
+.forecast select option{background:#17483d;color:#fff}
+.forecast select:focus-visible{outline:2px solid #cafa90;outline-offset:2px}
 #forecast-comparison{color:#e2efe7;margin-top:8px}
 #unallocated{color:#914323}
 #cash-brief{border-top:1px solid #427064;margin-top:16px;padding-top:12px}
