@@ -299,19 +299,44 @@ $('rows').onclick=e=>{
   const i=db.invoices.find(row=>row.id===Number(e.target.closest('button')?.dataset.id))
   if(!i)return
   const details=i.payments.map((p,index)=>`<div class="promise-detail"><p class="${isMissed(p)?'late':''}">${paymentLabel(p)}</p>${isMissed(p)?`<button type="button" data-reschedule="${index}">Set new date</button>`:''}</div>`).join('')
-  dialog(i.name,'<p>Invoice #'+i.id+' · '+money(i.amount)+' outstanding</p>'+details+'<button type="button" id="edit">Edit promise →</button>'+rupees('Verified payment received','paid','',1,i.amount)+'<p>Record only money you have verified. This increases cash and reduces the earliest promises first.</p>','Record receipt',()=>{
-    let paid=+$('paid').value
+  const allocation=i.payments.length?'<label>Apply receipt to<select id="receipt-allocation" required>'+
+    '<option value="">Choose an instalment</option>'+
+    i.payments.map((p,index)=>`<option value="${index}">${paymentLabel(p)}</option>`).join('')+
+    '<option value="oldest">Invoice balance · oldest instalments first</option></select></label>':''
+  dialog(i.name,'<p>Invoice #'+i.id+' · '+money(i.amount)+' outstanding</p>'+details+
+    '<button type="button" id="edit">Edit promise →</button>'+
+    rupees('Verified payment received','paid','',1,i.amount)+allocation+
+    '<p>Record only money you have verified. Cash increases and the amount paid is removed from the selected promise.</p>','Record receipt',()=>{
+    const paid=+$('paid').value
+    const choice=$('receipt-allocation')?.value
+    const payments=choice===undefined||choice==='oldest'?i.payments:[i.payments[Number(choice)]]
+    if(choice==='')throw Error('Choose which instalment this receipt pays.')
+    if(choice!==undefined&&choice!=='oldest'&&paid>payments[0].amount)
+      throw Error('The receipt exceeds this instalment. Split the receipt or apply it to the invoice balance.')
     db.cash+=paid
     i.amount-=paid
-    for(const p of i.payments){
-      const used=Math.min(paid,p.amount)
+    let remaining=paid
+    for(const p of payments){
+      const used=Math.min(remaining,p.amount)
       p.amount-=used
-      paid-=used
+      remaining-=used
     }
     i.payments=i.payments.filter(p=>p.amount)
     if(!i.payments.length)delete i.promiseNote
     save('Receipt recorded · Cash updated')
   })
+  const allocationSelect=$('receipt-allocation')
+  if(allocationSelect){
+    let manualChoice=false
+    if(i.payments.length===1)allocationSelect.value='0'
+    allocationSelect.onchange=()=>{manualChoice=Boolean(allocationSelect.value)}
+    $('paid').oninput=()=>{
+      if(manualChoice||i.payments.length===1)return
+      const amount=+$('paid').value
+      const matches=i.payments.map((payment,index)=>payment.date===today&&payment.amount===amount?index:-1).filter(index=>index>=0)
+      allocationSelect.value=matches.length===1?String(matches[0]):''
+    }
+  }
   $('edit').onclick=()=>{
     $('modal').close()
     schedule(i,i.payments,i.promiseNote||'')
