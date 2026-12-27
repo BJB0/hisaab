@@ -17,6 +17,7 @@ const sampleData=()=>({
 let db=JSON.parse(localStorage.getItem('hisaab1')||'null')||sampleData()
 const hosted=location.protocol==='https:'
 let live=false, timer, busy=false
+let briefEnabled=false, briefSummary, briefVersion=0, briefUrl
 const selected=()=>db.invoices.find(i=>i.id===Number($('invoice').value))
 function toast(message){
   $('toast').textContent=message
@@ -37,6 +38,13 @@ function forecast(){
     return db.cash+incoming-(db.due<=date?db.bill:0)
   })
   const low=Math.min(...points)
+  updateCashBrief({
+    cash:db.cash,
+    projected:points[7],
+    through:day(7),
+    shortfall:Math.max(0,-low),
+    shortfallDate:low<0?day(points.indexOf(low)):null
+  })
   $('balance').innerHTML='<strong>'+money(points[7])+'</strong> By '+dateText(day(7))+' · '+money(db.bill)+' bill on '+dateText(db.due)+(low<0?' · Shortfall of '+money(-low)+' on '+dateText(day(points.indexOf(low))):'')
   const max=Math.max(100,...points),min=Math.min(0,...points)
   const y=value=>156-(value-min)/(max-min)*134
@@ -74,6 +82,7 @@ function render(){
 }
 function showHome(home){
   $('home').hidden=!home
+  if(!home)$('brief-player').pause()
   $('heading').textContent=home?'Cash flow':'Invoices'
   $('overview').classList.toggle('active',home)
   $('ledger').classList.toggle('active',!home)
@@ -81,6 +90,52 @@ function showHome(home){
 $('overview').onclick=()=>showHome(true)
 $('ledger').onclick=()=>showHome(false)
 $('delay').onchange=forecast
+function updateCashBrief(summary){
+  $('cash-brief').hidden=!live||!briefEnabled
+  const serialized=JSON.stringify(summary)
+  if(serialized===briefSummary&&!$('cash-brief').hidden)return
+  briefSummary=serialized
+  briefVersion+=1
+  const player=$('brief-player')
+  if(briefUrl){
+    player.pause()
+    player.removeAttribute('src')
+    player.load()
+    URL.revokeObjectURL(briefUrl)
+    briefUrl=undefined
+  }
+  player.hidden=true
+  $('brief-text').hidden=true
+  $('brief-status').textContent=''
+  $('hear-brief').hidden=false
+  $('hear-brief').disabled=false
+}
+$('hear-brief').onclick=async()=>{
+  const version=briefVersion
+  $('hear-brief').disabled=true
+  $('brief-status').textContent='Preparing Hindi audio…'
+  try{
+    const {audio,text}=await api('brief',JSON.parse(briefSummary))
+    if(version!==briefVersion)return
+    const bytes=Uint8Array.from(atob(audio),char=>char.charCodeAt(0))
+    briefUrl=URL.createObjectURL(new Blob([bytes],{type:'audio/mpeg'}))
+    const player=$('brief-player')
+    player.src=briefUrl
+    player.hidden=false
+    $('brief-text').textContent=text
+    $('brief-text').hidden=false
+    $('hear-brief').hidden=true
+    $('brief-status').textContent=''
+    if(!$('home').hidden){
+      player.focus({preventScroll:true})
+      player.play().catch(()=>{if(version===briefVersion)$('brief-status').textContent='Tap play to listen.'})
+    }
+  }catch{
+    if(version===briefVersion)$('brief-status').textContent='Audio is unavailable. Tap to retry.'
+  }finally{
+    if(version===briefVersion)$('hear-brief').disabled=false
+  }
+}
 function field(label,id,value='',type='text',extra=''){
   return `<label>${label}<input required type="${type}" id="${id}" value="${escapeText(value)}" ${extra}></label>`
 }
@@ -188,6 +243,7 @@ $('settings').onclick=()=>dialog('Cash & bills',field('Opening cash (₹)','cash
 })
 $('reset').onclick=()=>dialog('Reset demo?','<p>Replace this browser’s invoices and cash settings with the original samples.</p>','Reset demo',()=>{
   db=sampleData()
+  briefEnabled=false
   $('note').value=''
   $('invoice').value=''
   $('delay').checked=false
@@ -222,6 +278,10 @@ function schedule(invoice,parts,note){
     invoice.payments=payments.sort((a,b)=>a.date.localeCompare(b.date))
     $('delay').checked=false
     $('note').value=''
+    if(payments.length){
+      briefEnabled=true
+      if(live)showHome(true)
+    }
     save(payments.length?'Promise saved · Forecast updated':'Promise removed')
     if(!$('home').hidden && window.innerWidth<=850){
       requestAnimationFrame(()=>document.querySelector('.forecast').scrollIntoView({block:'center'}))

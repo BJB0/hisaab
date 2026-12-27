@@ -1,4 +1,4 @@
-import {extract,listen} from './lib/sarvam.mjs'
+import {extract,listen,speakCashFlow} from './lib/sarvam.mjs'
 import {scanInvoice,invoiceImageTypes,invoiceImageLimit} from './lib/invoice.mjs'
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
@@ -44,6 +44,7 @@ createServer(async(req,res)=>{
       return reply({note:await listen(data,type,key)})
     }
     const input=JSON.parse(data)
+    if(path==='/brief' && key) return reply(await speakCashFlow(input,key))
     if(path==='/connect'){
       const candidate=input.key.trim()
       if(candidate) await extract('I will pay 100 tomorrow','2026-12-27',100,candidate)

@@ -39,6 +39,12 @@ section,dialog{background:white;border-radius:20px;border:1px solid #dfe6df;padd
 svg{display:block;width:100%;overflow:visible}
 .legend{color:#e2efe7;font-size:13px;flex-wrap:wrap}
 .legend span{color:#cdf594}
+#cash-brief{border-top:1px solid #427064;margin-top:16px;padding-top:12px}
+#hear-brief{border:1px solid #518077;color:#eef7eb}
+#hear-brief:hover{background:#285549}
+#brief-player{width:100%;height:40px}
+#cash-brief p{color:#e2efe7;margin-top:6px}
+#brief-status:empty{display:none}
 input[type=checkbox]{accent-color:#b9ed84;vertical-align:middle;width:auto}
 .spark{color:#7854bd;font-size:23px}
 #mode{color:#624b94;background:#f2ecff;padding:4px 9px;border-radius:8px;font-size:12px}

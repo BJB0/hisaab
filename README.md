@@ -16,6 +16,8 @@ Sample mode uses a predefined schedule for the sample text. Custom messages requ
 
 With Sarvam connected, choose **Scan invoice** and take or upload a photo. You can also scan the included fictional invoice. Sarvam Document AI reads the customer, invoice number, amounts and due date from the image. Review the fields, confirm the unpaid balance in whole rupees, and select **Add invoice & attach promise**. The payment assistant opens with the newly added invoice selected. Record or paste the customer's promise and review the schedule before saving.
 
+After saving a promise in live mode, select **सारांश सुनें** in the forecast. Bulbul v4 Flash reads the current cash, projected balance, and any shortfall in Hindi. The audio uses the same numbers as the forecast and updates when you simulate a delay.
+
 ## Live Sarvam mode
 
 Use Connect Sarvam to enter your Indus API key locally before recording your screen. The server makes a short test chat request and keeps the key in memory. Alternatively, start with SARVAM_API_KEY set in the environment. Use Disconnect to clear the current key. Never commit credentials.

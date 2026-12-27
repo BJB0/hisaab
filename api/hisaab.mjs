@@ -1,4 +1,4 @@
-import {extract,listen} from '../lib/sarvam.mjs'
+import {extract,listen,speakCashFlow} from '../lib/sarvam.mjs'
 import {scanInvoice,invoiceImageTypes,invoiceImageLimit} from '../lib/invoice.mjs'
 
 const key=process.env.SARVAM_API_KEY?.trim()
@@ -20,6 +20,15 @@ export default async function handler(req,res){
   requests.set(ip,count)
   if(count>15)return res.status(429).json({error:'Please try again in a minute.'})
   try{
+    if(action==='brief'){
+      const summary=typeof req.body==='string'?JSON.parse(req.body):req.body
+      try{
+        return res.json(await speakCashFlow(summary,key))
+      }catch(error){
+        if(error instanceof RangeError)return res.status(400).json({error:'The cash flow summary is invalid.'})
+        throw error
+      }
+    }
     if(action==='invoice'){
       const type=req.headers['content-type']?.split(';')[0]
       if(!Object.hasOwn(invoiceImageTypes,type))return res.status(400).json({error:'Choose a JPG, PNG or WebP photo.'})
