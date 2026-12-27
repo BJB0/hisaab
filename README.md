@@ -10,9 +10,11 @@ Use Node.js 22 or later. On Windows, double-click Start Hisaab.cmd. Alternativel
 
 ## Try it
 
-Choose Sharma Traders, select **Try a sample message**, review the two instalments and save. The projected balance moves from −₹3,500 to ₹20,500. Under **Whose payments arrive 7 days late?**, select Sharma Traders to see a ₹3,500 shortfall or All customers to see a ₹16,000 shortfall. The comparison shows both projected balances and the main forecast identifies the first date cash runs short. Cash stays at ₹18,000 until a verified receipt is entered through Manage. Partial receipts reduce the earliest instalments first.
+Choose Sharma Traders, select **Try a sample message**, review ₹5,000 due tomorrow and ₹19,000 due in four days, then save. The projected balance moves from −₹3,500 to ₹20,500 and shows ₹36,500 in promised payments still to arrive. Under **Whose payments arrive 7 days late?**, select Sharma Traders to see a ₹3,500 shortfall or All customers to see a ₹16,000 shortfall. The comparison shows both projected balances and the main forecast identifies the first date cash runs short. Cash stays at ₹18,000 until a verified receipt is entered through Manage. Partial receipts reduce the earliest instalments first.
 
-The sample message uses a predefined schedule so the demo gives the same result each time. In live mode, you can paste or record a different message to try Sarvam 105B extraction. If a message mentions paying the rest and the draft leaves a balance unallocated, Hisaab flags it for review. The source message is saved with the promise in this browser and is visible when editing it.
+The sample button loads a labeled preset schedule. In live mode, paste or record a message to use Sarvam 105B extraction. If a message mentions paying the rest and the draft leaves a balance unallocated, Hisaab flags it for review. The source message is stored with the promise in this browser and is visible when editing it.
+
+An outstanding instalment whose date has passed is marked **Missed** and excluded from the forecast. Open its invoice to record a verified receipt or set a new date. An unpaid bill stays in the forecast after its due date. Once paid, update cash on hand and mark **Bill already paid** in **Edit cash & bills**.
 
 With Sarvam connected, choose **Scan invoice** and take or upload a photo. You can also scan the included fictional invoice. Sarvam Document AI reads the customer, invoice number, amounts and due date from the image. Review the fields, confirm the unpaid balance in whole rupees, and select **Add invoice & attach promise**. The payment assistant opens with the newly added invoice selected. Record or paste the customer's promise and review the schedule before saving.
 

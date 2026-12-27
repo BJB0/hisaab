@@ -44,6 +44,9 @@ svg{display:block;width:100%;overflow:visible}
 .forecast select option{background:#17483d;color:#fff}
 .forecast select:focus-visible{outline:2px solid #cafa90;outline-offset:2px}
 #forecast-comparison{color:#e2efe7;margin-top:8px}
+#forecast-incoming,#missed-promises{color:#e2efe7;margin-top:8px}
+#missed-promises{color:#ffd4bc}
+.promise-detail{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #unallocated{color:#914323}
 #cash-brief{border-top:1px solid #427064;margin-top:16px;padding-top:12px}
 .brief-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
